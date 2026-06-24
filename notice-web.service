@@ -1,0 +1,16 @@
+[Unit]
+Description=Sogang Notice Web
+After=network.target
+
+[Service]
+User=rlawnsdlf06
+WorkingDirectory=/home/rlawnsdlf06/notice-crawler
+ExecStart=/home/rlawnsdlf06/myenv/bin/uvicorn app:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+# Set these in /etc/systemd/system/notice-web.service.d/override.conf
+# Environment=SAINT_ID=your_id
+# Environment=SAINT_PW=your_pw
+
+[Install]
+WantedBy=multi-user.target

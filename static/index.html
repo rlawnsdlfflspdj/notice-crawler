@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>서강대 공지 모아보기</title>
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#8b0000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root {
+    --bg: #f5f5f5; --card: white; --border: #e8e8e8; --text: #333; --text2: #888;
+    --primary: #8b0000; --primary-hover: #a00000; --tab-bg: white; --tab-border: #ddd;
+    --search-bg: white; --hover-shadow: rgba(0,0,0,0.08);
+  }
+  [data-theme="dark"] {
+    --bg: #1a1a1a; --card: #2a2a2a; --border: #3a3a3a; --text: #e0e0e0; --text2: #999;
+    --primary: #c62828; --primary-hover: #e53935; --tab-bg: #2a2a2a; --tab-border: #444;
+    --search-bg: #2a2a2a; --hover-shadow: rgba(0,0,0,0.3);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); transition: background 0.3s, color 0.3s; }
+  .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+
+  header { background: var(--primary); color: white; padding: 16px 0; margin-bottom: 24px; }
+  header .container { display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 1.3rem; }
+  .header-actions { display: flex; align-items: center; gap: 16px; }
+  .header-actions a, .header-actions button {
+    color: white; font-size: 0.85rem; text-decoration: none; opacity: 0.85;
+    background: none; border: none; cursor: pointer; font-family: inherit;
+  }
+  .header-actions a:hover, .header-actions button:hover { opacity: 1; }
+
+  .controls { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tab {
+    padding: 8px 14px; border: 1px solid var(--tab-border); background: var(--tab-bg);
+    border-radius: 6px; cursor: pointer; font-size: 0.85rem; transition: all 0.15s;
+    color: var(--text);
+  }
+  .tab:hover { opacity: 0.8; }
+  .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+  .search-box {
+    flex: 1; min-width: 180px; padding: 8px 12px; background: var(--search-bg);
+    border: 1px solid var(--tab-border); border-radius: 6px; font-size: 0.9rem;
+    outline: none; color: var(--text);
+  }
+  .search-box:focus { border-color: var(--primary); }
+
+  .notice-list { display: flex; flex-direction: column; gap: 8px; }
+  .notice {
+    background: var(--card); border-radius: 8px; padding: 14px 16px; border: 1px solid var(--border);
+    transition: box-shadow 0.15s; text-decoration: none; color: inherit; display: block; position: relative;
+  }
+  .notice:hover { box-shadow: 0 2px 8px var(--hover-shadow); }
+  .notice.pinned { border-left: 3px solid var(--primary); }
+  .notice.unread { border-left: 3px solid #1976d2; }
+  .notice.read { opacity: 0.65; }
+
+  .notice-header { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; flex-wrap: wrap; }
+  .badge { font-size: 0.65rem; padding: 2px 7px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
+  .badge.sogang_main { background: #e8f0fe; color: #1a56db; }
+  .badge.cs_dept { background: #fef3e2; color: #c2410c; }
+  .badge.scc_assistant { background: #e8f5e9; color: #2e7d32; }
+  .badge.scc_parttime { background: #f3e5f5; color: #7b1fa2; }
+  .badge.new-badge { background: #ff1744; color: white; animation: pulse 2s infinite; }
+  .badge.keyword-match { background: #ffd600; color: #333; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+  .pin-icon { color: var(--primary); font-size: 0.8rem; }
+
+  .notice-title { font-size: 0.95rem; font-weight: 500; line-height: 1.4; }
+  .notice-meta { font-size: 0.78rem; color: var(--text2); margin-top: 5px; display: flex; gap: 10px; align-items: center; }
+  .bookmark-btn {
+    position: absolute; top: 14px; right: 14px; background: none; border: none;
+    font-size: 1.2rem; cursor: pointer; opacity: 0.4; transition: opacity 0.15s;
+  }
+  .bookmark-btn:hover { opacity: 0.8; }
+  .bookmark-btn.active { opacity: 1; }
+
+  .detail-overlay {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5); z-index: 200; justify-content: center; align-items: flex-start;
+    overflow-y: auto; padding: 40px 20px;
+  }
+  .detail-overlay.show { display: flex; }
+  .detail-modal {
+    background: var(--card); border-radius: 12px; padding: 32px; width: 100%; max-width: 760px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.25); position: relative; color: var(--text);
+  }
+  .detail-modal h2 { font-size: 1.15rem; margin-bottom: 10px; line-height: 1.4; }
+  .detail-meta { font-size: 0.82rem; color: var(--text2); margin-bottom: 20px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .detail-content { line-height: 1.7; font-size: 0.92rem; word-break: break-word; }
+  .detail-content img { max-width: 100%; height: auto; border-radius: 4px; }
+  .detail-content table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  .detail-content td, .detail-content th { border: 1px solid var(--border); padding: 6px 10px; font-size: 0.85rem; }
+  .detail-no-content { color: var(--text2); padding: 30px 0; text-align: center; }
+  .detail-close {
+    position: absolute; top: 16px; right: 20px; background: none; border: none;
+    font-size: 1.5rem; cursor: pointer; color: var(--text2); line-height: 1;
+  }
+  .detail-link { display: inline-block; margin-top: 16px; color: var(--primary); font-size: 0.85rem; }
+  @media (max-width: 600px) { .detail-overlay { padding: 20px 10px; } .detail-modal { padding: 20px; } }
+
+  .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 24px; }
+  .page-btn {
+    padding: 6px 12px; border: 1px solid var(--tab-border); background: var(--card);
+    border-radius: 6px; cursor: pointer; font-size: 0.85rem; color: var(--text);
+  }
+  .page-btn:hover { opacity: 0.8; }
+  .page-btn:disabled { opacity: 0.3; cursor: default; }
+  .page-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+  .page-info { font-size: 0.85rem; color: var(--text2); }
+  .empty { text-align: center; padding: 60px 20px; color: var(--text2); }
+  .loading { text-align: center; padding: 40px; color: var(--text2); }
+
+  .modal-overlay {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--card); border-radius: 12px; padding: 28px; width: 380px;
+    max-height: 80vh; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+  .modal h2 { font-size: 1.1rem; margin-bottom: 16px; color: var(--text); }
+  .modal-input-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .modal-input {
+    flex: 1; padding: 8px 10px; border: 1px solid var(--tab-border); border-radius: 6px;
+    font-size: 0.9rem; background: var(--search-bg); color: var(--text); outline: none;
+  }
+  .modal-btn {
+    padding: 8px 14px; background: var(--primary); color: white; border: none;
+    border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+  }
+  .keyword-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .keyword-chip {
+    display: flex; align-items: center; gap: 4px; padding: 4px 10px;
+    background: var(--bg); border-radius: 14px; font-size: 0.82rem; color: var(--text);
+  }
+  .keyword-chip button {
+    background: none; border: none; cursor: pointer; font-size: 0.9rem;
+    color: var(--text2); line-height: 1;
+  }
+  .modal-close {
+    margin-top: 16px; width: 100%; padding: 10px; background: var(--tab-bg);
+    border: 1px solid var(--tab-border); border-radius: 6px; cursor: pointer;
+    color: var(--text); font-size: 0.9rem;
+  }
+
+  @media (max-width: 600px) {
+    .controls { flex-direction: column; }
+    .tabs { overflow-x: auto; flex-wrap: nowrap; }
+    .tab { flex-shrink: 0; font-size: 0.8rem; padding: 7px 10px; }
+    header h1 { font-size: 1.1rem; }
+    .modal { width: 92%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <h1>서강대 공지 모아보기</h1>
+    <div class="header-actions">
+      <button onclick="toggleDark()" id="darkBtn">Dark</button>
+      <button onclick="openSubscriptions()">알림설정</button>
+      <a href="/logout">로그아웃</a>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="controls">
+    <div class="tabs">
+      <button class="tab active" data-source="all">전체</button>
+      <button class="tab" data-source="sogang_main">학사공지</button>
+      <button class="tab" data-source="cs_dept">컴공 학부</button>
+      <button class="tab" data-source="scc_assistant">조교모집</button>
+      <button class="tab" data-source="scc_parttime">아르바이트</button>
+      <button class="tab" data-source="bookmarked">&#9733; 북마크</button>
+    </div>
+    <input class="search-box" type="text" placeholder="검색어 입력...">
+  </div>
+  <div id="notices" class="notice-list"></div>
+  <div id="pagination" class="pagination"></div>
+</div>
+
+<div class="detail-overlay" id="detailOverlay" onclick="if(event.target===this)closeDetail()">
+  <div class="detail-modal">
+    <button class="detail-close" onclick="closeDetail()">&times;</button>
+    <h2 id="detailTitle"></h2>
+    <div class="detail-meta" id="detailMeta"></div>
+    <div class="detail-content" id="detailContent"></div>
+    <a id="detailLink" class="detail-link" href="#" target="_blank" rel="noopener">원본 페이지에서 보기 &rarr;</a>
+  </div>
+</div>
+
+<div class="modal-overlay" id="subModal">
+  <div class="modal">
+    <h2>알림 키워드 설정</h2>
+    <p style="font-size:0.82rem;color:var(--text2);margin-bottom:12px;">키워드가 포함된 공지에 하이라이트 표시됩니다.</p>
+    <div class="modal-input-row">
+      <input class="modal-input" id="kwInput" placeholder="키워드 입력 (예: 조교, 장학금)">
+      <button class="modal-btn" onclick="addKeyword()">추가</button>
+    </div>
+    <div class="keyword-list" id="kwList"></div>
+    <button class="modal-close" onclick="closeSubscriptions()">닫기</button>
+  </div>
+</div>
+
+<script>
+const LABELS = { sogang_main: "학사공지", cs_dept: "컴공 학부", scc_assistant: "조교모집", scc_parttime: "아르바이트" };
+let state = { source: "all", search: "", page: 1, bookmarked: false };
+let keywords = [];
+let debounceTimer;
+
+function buildUrl(item) {
+  if (item.source === "cs_dept") return `https://cs.sogang.ac.kr/front/cmsboardview.do?bbsConfigFK=1745&siteId=cs&pkid=${item.pk_id}`;
+  if (item.source === "scc_assistant") return `https://scc.sogang.ac.kr/front/boardview.do?bbsConfigFK=27&pkid=${item.pk_id}`;
+  if (item.source === "scc_parttime") return `https://scc.sogang.ac.kr/front/boardview.do?bbsConfigFK=29&pkid=${item.pk_id}`;
+  return `https://www.sogang.ac.kr/ko/detail/${item.pk_id}`;
+}
+
+function formatDate(d) { return d ? d.substring(0, 10) : ""; }
+
+function isNew(d) {
+  if (!d) return false;
+  return (Date.now() - new Date(d).getTime()) < 86400000;
+}
+
+function matchesKeyword(title) {
+  return keywords.some(kw => title.toLowerCase().includes(kw.toLowerCase()));
+}
+
+function escapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+async function load() {
+  const el = document.getElementById("notices");
+  el.innerHTML = '<div class="loading">불러오는 중...</div>';
+
+  const params = new URLSearchParams({
+    source: state.bookmarked ? "all" : state.source,
+    search: state.search, page: state.page, size: 20,
+  });
+  if (state.bookmarked) params.set("bookmarked", "true");
+
+  const res = await fetch(`/api/notices?${params}`);
+  const data = await res.json();
+
+  if (!data.items || data.items.length === 0) {
+    el.innerHTML = '<div class="empty">공지가 없습니다</div>';
+    document.getElementById("pagination").innerHTML = "";
+    return;
+  }
+
+  el.innerHTML = data.items.map(item => {
+    const classes = ["notice"];
+    if (item.is_top) classes.push("pinned");
+    if (item.is_read) classes.push("read");
+    else if (!item.is_top) classes.push("unread");
+    const kwMatch = matchesKeyword(item.title);
+
+    return `
+    <div class="${classes.join(" ")}" data-source="${item.source}" data-pkid="${item.pk_id}"
+         onclick="openDetail('${item.source}',${item.pk_id})" style="cursor:pointer;">
+      <button class="bookmark-btn ${item.is_bookmarked ? 'active' : ''}"
+              onclick="event.stopPropagation();toggleBookmark('${item.source}',${item.pk_id},this)"
+              title="북마크">${item.is_bookmarked ? '&#9733;' : '&#9734;'}</button>
+      <div class="notice-header">
+        ${item.is_top ? '<span class="pin-icon">&#128204;</span>' : ''}
+        <span class="badge ${item.source}">${LABELS[item.source] || item.source}</span>
+        ${isNew(item.reg_date) ? '<span class="badge new-badge">NEW</span>' : ''}
+        ${kwMatch ? '<span class="badge keyword-match">관심</span>' : ''}
+      </div>
+      <div class="notice-title">${escapeHtml(item.title)}</div>
+      <div class="notice-meta">
+        <span>${formatDate(item.reg_date)}</span>
+        <span>${escapeHtml(item.writer || "")}</span>
+        <span>조회 ${(item.view_count || 0).toLocaleString()}</span>
+      </div>
+    </div>`;
+  }).join("");
+
+  renderPagination(data.page, data.pages);
+}
+
+async function toggleBookmark(source, pkId, btn) {
+  const res = await fetch("/api/bookmark", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({source, pk_id: pkId}),
+  });
+  const data = await res.json();
+  btn.innerHTML = data.bookmarked ? "&#9733;" : "&#9734;";
+  btn.classList.toggle("active", data.bookmarked);
+  if (state.bookmarked && !data.bookmarked) load();
+}
+
+async function markRead(source, pkId, el) {
+  const card = el.closest(".notice");
+  if (card) { card.classList.remove("unread"); card.classList.add("read"); }
+  await fetch("/api/read", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({source, pk_id: pkId}),
+  });
+}
+
+function renderPagination(current, total) {
+  if (total <= 1) { document.getElementById("pagination").innerHTML = ""; return; }
+  const start = Math.max(1, current - 2);
+  const end = Math.min(total, start + 4);
+  let html = `<button class="page-btn" onclick="goPage(${current-1})" ${current===1?"disabled":""}>&laquo;</button>`;
+  for (let i = start; i <= end; i++)
+    html += `<button class="page-btn${i===current?' active':''}" onclick="goPage(${i})">${i}</button>`;
+  html += `<span class="page-info">/ ${total}</span>`;
+  html += `<button class="page-btn" onclick="goPage(${current+1})" ${current===total?"disabled":""}>&raquo;</button>`;
+  document.getElementById("pagination").innerHTML = html;
+}
+
+function goPage(p) { state.page = p; load(); window.scrollTo({top:0,behavior:"smooth"}); }
+
+// ── Tabs ──
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelector(".tab.active").classList.remove("active");
+    tab.classList.add("active");
+    const src = tab.dataset.source;
+    if (src === "bookmarked") {
+      state.bookmarked = true; state.source = "all";
+    } else {
+      state.bookmarked = false; state.source = src;
+    }
+    state.page = 1;
+    load();
+  });
+});
+
+document.querySelector(".search-box").addEventListener("input", e => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => { state.search = e.target.value.trim(); state.page = 1; load(); }, 300);
+});
+
+// ── Dark Mode ──
+function toggleDark() {
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  document.documentElement.setAttribute("data-theme", isDark ? "" : "dark");
+  localStorage.setItem("theme", isDark ? "light" : "dark");
+  document.getElementById("darkBtn").textContent = isDark ? "Dark" : "Light";
+}
+(function() {
+  const t = localStorage.getItem("theme");
+  if (t === "dark") { document.documentElement.setAttribute("data-theme","dark"); }
+})();
+document.addEventListener("DOMContentLoaded", () => {
+  const t = localStorage.getItem("theme");
+  document.getElementById("darkBtn").textContent = t === "dark" ? "Light" : "Dark";
+});
+
+// ── Subscriptions ──
+async function loadKeywords() {
+  const res = await fetch("/api/subscriptions");
+  const data = await res.json();
+  keywords = data.keywords || [];
+  renderKeywords();
+}
+
+function renderKeywords() {
+  const el = document.getElementById("kwList");
+  el.innerHTML = keywords.map(kw =>
+    `<span class="keyword-chip">${escapeHtml(kw)}<button onclick="removeKeyword('${escapeHtml(kw)}')">&times;</button></span>`
+  ).join("");
+}
+
+async function addKeyword() {
+  const input = document.getElementById("kwInput");
+  const kw = input.value.trim();
+  if (!kw) return;
+  await fetch("/api/subscriptions", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({action:"add", keyword:kw}),
+  });
+  input.value = "";
+  await loadKeywords();
+  load();
+}
+
+async function removeKeyword(kw) {
+  await fetch("/api/subscriptions", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({action:"remove", keyword:kw}),
+  });
+  await loadKeywords();
+  load();
+}
+
+function openSubscriptions() { document.getElementById("subModal").classList.add("show"); }
+function closeSubscriptions() { document.getElementById("subModal").classList.remove("show"); }
+document.getElementById("subModal").addEventListener("click", e => { if (e.target === e.currentTarget) closeSubscriptions(); });
+document.getElementById("kwInput").addEventListener("keydown", e => { if (e.key === "Enter") addKeyword(); });
+
+// ── Detail View ──
+async function openDetail(source, pkId) {
+  const overlay = document.getElementById("detailOverlay");
+  document.getElementById("detailTitle").textContent = "불러오는 중...";
+  document.getElementById("detailMeta").innerHTML = "";
+  document.getElementById("detailContent").innerHTML = '<div class="loading">불러오는 중...</div>';
+  overlay.classList.add("show");
+  document.body.style.overflow = "hidden";
+
+  markRead(source, pkId);
+  const card = document.querySelector(`.notice[data-source="${source}"][data-pkid="${pkId}"]`);
+  if (card) { card.classList.remove("unread"); card.classList.add("read"); }
+
+  const res = await fetch(`/api/notice/${source}/${pkId}`);
+  const data = await res.json();
+
+  document.getElementById("detailTitle").textContent = data.title || "제목 없음";
+  document.getElementById("detailMeta").innerHTML =
+    `<span>${LABELS[data.source] || data.source}</span><span>${formatDate(data.reg_date)}</span><span>${escapeHtml(data.writer||"")}</span><span>조회 ${(data.view_count||0).toLocaleString()}</span>`;
+
+  if (data.content) {
+    document.getElementById("detailContent").innerHTML = data.content;
+  } else {
+    document.getElementById("detailContent").innerHTML =
+      '<div class="detail-no-content">본문 내용이 아직 수집되지 않았습니다.<br>원본 페이지에서 확인해주세요.</div>';
+  }
+
+  const url = buildUrl({source, pk_id: pkId});
+  const link = document.getElementById("detailLink");
+  link.href = url;
+}
+
+function closeDetail() {
+  document.getElementById("detailOverlay").classList.remove("show");
+  document.body.style.overflow = "";
+}
+
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDetail(); closeSubscriptions(); } });
+
+// ── Init ──
+loadKeywords().then(() => load());
+</script>
+</body>
+</html>

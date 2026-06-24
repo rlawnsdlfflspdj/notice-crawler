@@ -1,0 +1,5 @@
+notices.db
+crawl.log
+web.log
+__pycache__/
+.env
